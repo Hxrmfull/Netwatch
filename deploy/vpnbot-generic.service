@@ -1,0 +1,26 @@
+[Unit]
+Description=VPNBot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=vpnbot
+Group=vpnbot
+WorkingDirectory=/opt/vpnbot
+ExecStart=/usr/bin/python3 -m vpnbot -c /etc/vpnbot/config.json
+Restart=on-failure
+RestartSec=10
+StateDirectory=vpnbot
+StateDirectoryMode=0700
+LoadCredential=bot_token:/etc/vpnbot/secrets/bot_token
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

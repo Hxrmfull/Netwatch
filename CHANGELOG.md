@@ -1,0 +1,17 @@
+**English** · [Русский](CHANGELOG.ru.md)
+
+# Changelog
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-14
+
+### Added
+
+- A self-contained Linux installer for Netwatch and VPNBot.
+- Fresh VPNBot installation and upgrades of existing installations.
+- Registration, client management and individual Netwatch reports for up to 32 panels.
+- Independent report upload credentials per node, with optional delivery to two receivers.
+
+[Unreleased]: https://github.com/Hxrmfull/Netwatch/compare/v0.1.0...main
+[0.1.0]: https://github.com/Hxrmfull/Netwatch/releases/tag/v0.1.0

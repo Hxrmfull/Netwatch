@@ -1,0 +1,95 @@
+**English** · [Русский](README.ru.md)
+
+<p align="center"><img src="assets/icon.png" width="104" alt=""></p>
+<h1 align="center">Netwatch</h1>
+<p align="center">Linux VPN diagnostics and 3x-ui management through VPNBot.</p>
+
+<p align="center">
+  <a href="https://github.com/Hxrmfull/Netwatch/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Hxrmfull/Netwatch"></a>
+  <a href="https://github.com/Hxrmfull/Netwatch/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Hxrmfull/Netwatch/total"></a>
+  <img alt="System: Linux" src="https://img.shields.io/badge/system-Linux-blue">
+</p>
+
+![Netwatch installer commands](docs/screenshot.png)
+
+## Download
+
+| File | Version |
+| --- | --- |
+| [Linux installer](https://github.com/Hxrmfull/Netwatch/releases/latest/download/install-vpn-stack.sh) | Latest |
+| [SHA-256 checksum](https://github.com/Hxrmfull/Netwatch/releases/latest/download/install-vpn-stack.sh.sha256) | Latest |
+
+```bash
+release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.1.0
+curl -fLO "$release/install-vpn-stack.sh" &&
+curl -fLO "$release/install-vpn-stack.sh.sha256" &&
+sha256sum -c install-vpn-stack.sh.sha256 &&
+bash install-vpn-stack.sh --help
+```
+
+## What it does
+
+- Collects IPv4 and IPv6 probes, incident history, and local 3x-ui and Xray diagnostics.
+- Supports a fresh VPNBot or an upgrade of an existing deployment under `/opt/vpnbot`.
+- Adds up to 32 panels to one VPNBot. Administrators can manage clients and read or export each node's report.
+- Sends reports to one or two VPNBot receivers. A node retains its local history during an upload outage.
+
+## Install
+
+Requires Linux with systemd and Python 3.10+. Install `python3 ca-certificates qrencode` on a Debian or Ubuntu bot host. On a panel host install `python3 ca-certificates iproute2 iputils-ping mtr-tiny`. Install 3x-ui separately.
+
+### 1. Prepare VPNBot
+
+On the bot host, use one of these commands. A new bot prompts for the token from BotFather.
+
+```bash
+sudo bash install-vpn-stack.sh bot --admin-id YOUR_TELEGRAM_ID
+# Or upgrade an existing VPNBot.
+sudo bash install-vpn-stack.sh upgrade-bot
+```
+
+For report uploads, add the following to the bot host's HTTPS nginx server block, then check it with `sudo nginx -t` and reload nginx. VPNBot's receiver listens on loopback.
+
+```nginx
+location ^~ /netwatch-reports/ {
+    client_max_body_size 1m;
+    proxy_connect_timeout 3s;
+    proxy_read_timeout 10s;
+    access_log off;
+    proxy_pass http://127.0.0.1:18097;
+}
+```
+
+### 2. Register each panel
+
+On the bot host, run the following. Enter a reachable 3x-ui API URL and its management token. Use verified HTTPS or a loopback address through a protected tunnel. For a loopback HTTPS connection, `--tls-name` can specify the certificate hostname.
+
+```bash
+sudo bash install-vpn-stack.sh register --node edge-1 --title 'Edge 1'
+```
+
+Save the report token it prints. The panel management token stays on the bot host.
+
+### 3. Install Netwatch on the panel host
+
+Substitute your VPN peer, its monitored TCP ports and your bot's HTTPS hostname.
+
+```bash
+sudo bash install-vpn-stack.sh node --node edge-1 \
+  --peer vpn.example.org --ports 443,8443 \
+  --report-url https://bot.example.org/netwatch-reports/edge-1
+```
+
+The installer prompts for the local panel URL, a diagnostic token and the report token. Open the panel's **Clients** menu and check **Status → Reports from connected servers** after about a minute. Repeat steps 2 and 3 with a unique ID for each panel.
+
+For HA, register the panel on both bot hosts with the same ID and report token. Pass a second `--report-url` on the Netwatch host. Use `revoke --node edge-1` on each bot host to disconnect it.
+
+## Build from source
+
+```bash
+python3 deploy/build-netwatch-installer.py install-vpn-stack.sh
+```
+
+The builder prints the SHA-256 digest. Use `install` to install standalone Netwatch, or `--help` to list the installer commands.
+
+[Changelog](CHANGELOG.md)

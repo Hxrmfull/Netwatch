@@ -1,0 +1,27 @@
+# Python environments and cache
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Local tests, operational scripts and notes
+tests/
+tools/
+.github/workflows/
+AGENTS.md
+NOTES*
+plans/
+repo-preview.*
+
+# Generated releases and local credentials or logs
+dist/
+build/
+install-vpn-stack.sh
+install-vpn-stack.sh.sha256
+.env
+*.secret
+*.key
+*.pem
+*.db
+*.sqlite*
+*.log

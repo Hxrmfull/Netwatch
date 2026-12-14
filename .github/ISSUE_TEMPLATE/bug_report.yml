@@ -1,0 +1,22 @@
+name: Bug report / Сообщение об ошибке
+description: Report a reproducible problem / Сообщите о воспроизводимой проблеме
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Netwatch version and Linux distribution / Версия Netwatch и дистрибутив Linux
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps and expected result / Шаги и ожидаемый результат
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Actual result / Фактический результат
+      description: Remove tokens and private addresses from logs. Удалите токены и частные адреса из журналов.
+    validations:
+      required: true

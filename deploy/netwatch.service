@@ -1,0 +1,35 @@
+[Unit]
+Description=Наблюдение за связью с соседним сервером (journalctl -u netwatch)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/default/netwatch
+Environment=NETWATCH_LIB_DIR=/usr/local/lib/netwatch
+StateDirectory=netwatch
+StateDirectoryMode=0700
+RuntimeDirectory=netwatch
+RuntimeDirectoryMode=0750
+UMask=0077
+ExecStart=/usr/bin/python3 /usr/local/sbin/netwatch $NETWATCH_ARGS
+Restart=always
+RestartSec=10
+TimeoutStopSec=45
+TasksMax=48
+DynamicUser=yes
+# mtr-packet нужен сырой сокет; больше никаких прав
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+Nice=10
+CPUQuota=10%
+MemoryMax=96M
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

@@ -178,7 +178,7 @@ def user_links(email: str, links: List[str], qr_prefix: str, tag: str = "", intr
         rp.append(R.details(f"{i + 1}. {R.e(name)}", inner, open_=len(links) == 1))
         cl.append(f"\n\n{i + 1}. {esc(name)}\n<code>{esc(link)}</code>")
         buttons.append(btn(f"QR {i + 1}" + (f" · {tag}" if tag else ""), f"{qr_prefix}:{i}"))
-    per = 4 if not tag else (3 if len(tag) <= 4 else 2)  # «QR 1 · alice RU» по три в ряд не влезает
+    per = 4 if not tag else (3 if len(tag) <= 4 else 2)  # «QR 1 · alice Edge A» по три в ряд не влезает
     kb = [buttons[i:i + per] for i in range(0, len(buttons), per)]
     return View("".join(rp), "".join(cl), kb)
 
@@ -266,7 +266,7 @@ def online(panels: Sequence[Tuple[str, Any]], proxies: Sequence[Tuple[str, Optio
         cl.append("\n✈️ <b>Прокси</b>, сессий сейчас: " + ", ".join(
             f"{esc(n)} — {v if v is not None else 'нет данных'}" for n, v in proxies))
     rp.append(R.footer(f"Адреса за последние {window // 60} мин, по данным панелей. Служебные клиенты каскада "
-                       f"показывают адрес RU-сервера."))
+                       f"показывают адрес входного узла."))
     return View("".join(rp), "\n".join(cl)[:4000], [[btn("🔄 Обновить", "a:on", "primary"), btn("🏠 Меню", "a:m")]])
 
 

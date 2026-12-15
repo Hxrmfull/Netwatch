@@ -28,7 +28,7 @@ from .tg import Telegram, TelegramError
 from .util import client_name, esc, human_bytes
 
 log = logging.getLogger("vpnbot.monitor")
-RESERVE_PREFIX = "🛟"  # запасные выходы RU (bot_route): только для бота, не каскад людей
+RESERVE_PREFIX = "🛟"  # запасные выходы VPNBot: только для бота, не каскад людей
 HIST_SLOT = 3600   # с: ячейка истории в виджете статуса
 HIST_SLOTS = 24    # ячеек на полосе (сутки)
 
@@ -305,7 +305,7 @@ class Monitor:
         for c in chans:
             t = c["tag"]
             if t.startswith(RESERVE_PREFIX):
-                continue  # запасные выходы (🛟…) видны на экране, но тревог по ним нет — это не каскад до FI
+                continue  # запасные выходы (🛟…) видны на экране, но тревог по ним нет — эти выходы обслуживают бота
             standby = bool(alive_cost) and c["cost"] > alive_cost[0]
             cyc.results.append(Result(f"chan:{t}", c["alive"], f"Канал «{t}»",
                                       f"{c['delay']} мс" if c["alive"] else ("нет данных" if not c["known"] else "не отвечает"),
@@ -313,7 +313,7 @@ class Monitor:
         for c in chans:
             c.pop("known")
         any_alive = any(c["alive"] for c in chans if not c["tag"].startswith(RESERVE_PREFIX))
-        cyc.results.append(Result("cascade", any_alive, "Каскад RU → FI",
+        cyc.results.append(Result("cascade", any_alive, "Каскад VPN",
                                   "" if any_alive else "все каналы не отвечают", "cascade"))
         cyc.snapshot["cascade"] = {"active": active, "chans": chans, "balancer": bal["tag"]}
         # Смена активного канала — после двух одинаковых наблюдений подряд.
@@ -331,7 +331,7 @@ class Monitor:
 
     def check_blackouts(self, cyc: Cycle) -> None:
         """Короткие обрывы всего каскада, которые минутные проверки пропускают. Сообщаем после окончания:
-        во время обрыва связи RU ↔ FI бот до панели RU обычно и не достаёт."""
+        во время обрыва связи между узлами бот до удалённой панели обычно и не достаёт."""
         p = self.panels.get(self.m.balancer_panel)
         if not p:
             return
@@ -354,7 +354,7 @@ class Monitor:
                 continue
             a, b = (dt.datetime.fromtimestamp(x, tz or dt.timezone.utc) for x in (start, end))
             span = f"{a:%H:%M}–{b:%H:%M}" if a.date() == b.date() else f"{a:%d.%m %H:%M}–{b:%d.%m %H:%M}"
-            cyc.events.append(f"⚡ Обрыв каскада RU → FI: {span} {label} (~{(end - start) // 60} мин), "
+            cyc.events.append(f"⚡ Обрыв каскада VPN: {span} {label} (~{(end - start) // 60} мин), "
                               f"не отвечали до {worst} из {len(chans)} каналов")
             seen = end
             for slot in range(start // HIST_SLOT, (end - 1) // HIST_SLOT + 1):
@@ -694,7 +694,7 @@ def render_status(store: Store, cfg: Config, header: bool = True) -> str:
         for c in sorted(cas["chans"], key=lambda c: c.get("cost", 1)):
             out.append(f"  {'✅' if c['alive'] else '❌'} {esc(c['tag'])}" + (f" — {c['delay']} мс" if c["alive"] else ""))
     groups = [("tgproxy", "✈️ <b>Telegram-прокси</b>"), ("sites", "🌐 <b>Сайты и сертификаты</b>"),
-              ("ports", "🔌 <b>Порты RU снаружи</b>")]
+              ("ports", "🔌 <b>Внешние порты</b>")]
     # Результаты редких проверок берём из последнего сохранённого состояния.
     rows = store.db.execute("SELECT key, ok, title, detail FROM mon_state").fetchall() \
         if _has_table(store, "mon_state") else []
@@ -785,7 +785,7 @@ def status_data(store: Store, cfg: Config, now: Optional[float] = None) -> str:
     cas = snap.get("cascade") or {}
     if cas.get("chans"):
         main = [c for c in cas["chans"] if not c["tag"].startswith(RESERVE_PREFIX)]
-        rows = [["Каскад RU → FI", int(any(c["alive"] for c in main)), "", h("cascade", "blackout")]]
+        rows = [["Каскад VPN", int(any(c["alive"] for c in main)), "", h("cascade", "blackout")]]
         for c in sorted(cas["chans"], key=lambda c: c.get("cost", 1)):
             rows.append([c["tag"], int(c["alive"]), f"{c['delay']} мс" if c["alive"] else "не отвечает",
                          h("chan:" + c["tag"])])
@@ -797,7 +797,7 @@ def status_data(store: Store, cfg: Config, now: Optional[float] = None) -> str:
     if rows:
         groups.append(["Telegram-прокси", rows])
     rows = []
-    for title, prefixes in (("Сайты и сертификаты", ("site:", "cert:")), ("Порты RU снаружи", ("port:",))):
+    for title, prefixes in (("Сайты и сертификаты", ("site:", "cert:")), ("Внешние порты", ("port:",))):
         items = [(k, ok) for k, ok, _, _ in state if k.startswith(prefixes)]
         if items:
             bad = [k.split(":", 1)[1] for k, ok in items if not ok]

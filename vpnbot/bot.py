@@ -327,7 +327,7 @@ class VpnBot:
                 continue
             for email, items in data.items():
                 if self._protected(k, email):
-                    continue  # служебные клиенты каскада — адрес RU-сервера
+                    continue  # служебные клиенты каскада — адрес входного узла
                 fresh = [(ip, ts) for ip, ts in items if ts]
                 peak = len({ip for ip, ts in fresh if now - ts <= 300})  # подключены одновременно
                 self.store.log_ips(k, email, fresh, day, peak)
@@ -391,7 +391,7 @@ class VpnBot:
             for aid in self.cfg.admin_ids:
                 self.out.notify(aid, views.simple(
                     f"✈️ У {display_name(self.store.user(t), t)} больше нет подключений — его ключ прокси №{slot} "
-                    f"отозван в боте. Отключите его на серверах — на FI и на RU:\n<code>tproxy-slots off {slot}</code>",
+                    f"отозван в боте. Отключите его на серверах — на хостах Telegram-прокси:\n<code>tproxy-slots off {slot}</code>",
                     [[_btn("✈️ Ключи прокси", "a:px")]]))
 
     def _pending_off(self) -> List[int]:
@@ -403,7 +403,7 @@ class VpnBot:
         kb = []
         if not self._slots_on():
             text = ("<b>✈️ Ключи прокси</b>\nЛичные ключи не настроены — у всех общие ссылки. "
-                    "Включаются на FI командой <code>tproxy-slots init</code>.")
+                    "Включаются на хосте Telegram-прокси командой <code>tproxy-slots init</code>.")
         else:
             shared = self._shared_slot()
             rows = [(s, t) for s, t, _, retired in self.store.proxy_slot_rows()
@@ -421,14 +421,14 @@ class VpnBot:
             if free <= 2:
                 text += ("\n⚠️ Ключи почти кончились. " + (
                     "Можно расширить до 31 без замены выданных: второй MTProxy — <code>python3 -m vpnbot.tg_ports "
-                    "--apply</code>, затем <code>tproxy-slots expand</code> на FI и на RU (INSTALL.md)." if total <= 15
+                    "--apply</code>, затем <code>tproxy-slots expand</code> на хостах Telegram-прокси (INSTALL.md)." if total <= 15
                     else "Ещё больше — только новым набором: новый мастер-ключ (<code>tproxy-slots init</code>/"
                          "<code>import</code>), бот перевыдаст ссылки всем."))
             pending = self._pending_off()
             if pending:
                 nums = " ".join(map(str, pending))
                 text += (f"\n⚠️ Отозваны, но ещё работают: №{', №'.join(map(str, pending))}. "
-                         f"Выполните на FI и на RU:\n<code>tproxy-slots off {nums}</code>")
+                         f"Выполните на хостах Telegram-прокси:\n<code>tproxy-slots off {nums}</code>")
             kb = [[_btn(f"{self._who(t)} — №{s}"[:60], f"a:px:u:{t}")] for s, t in rows]
             kb += [[_btn(f"🚫 {self._who(t)} — без прокси"[:60], f"a:px:u:{t}")]
                    for t in sorted(self.store.bound_users()) if self._proxy_off(t)]
@@ -669,7 +669,7 @@ class VpnBot:
         """(подпись, метка для кнопок) каждого клиента пользователя. Клиенты на разных серверах часто
         называются одинаково — тогда к имени добавляется сервер; метка нужна, только если клиентов
         несколько (кнопки «QR 1», «Скопировать» иначе повторялись бы без пояснения).
-        show_email=False (не админ): имён клиентов из панели не показываем — «№1 · RU» или пусто."""
+        show_email=False (не админ): имён клиентов из панели не показываем — «№1 · Edge A» или пусто."""
         multi_panel = len({p.key for p, _, _ in clients}) > 1
         multi_email = len({e for _, e, _ in clients}) > 1
         out = []
@@ -976,7 +976,7 @@ class VpnBot:
             # Любая команда выходит из режима ввода (рассылка, ответ, поиск).
             self.store.clear_state(uid)
             if text.startswith("/start "):
-                # Приглашение, открытое админом, привязывает его самого (свой клиент на FI и т.п.).
+                # Приглашение, открытое админом, привязывает его самого (один из своих клиентов).
                 res = self.store.use_invite(text.split(" ", 1)[1].strip(), uid)
                 if res:
                     self.store.bind(uid, res[0], res[1])
@@ -1450,7 +1450,7 @@ class VpnBot:
             self.store.release_proxy_slot(slot)
             self._admin_proxy_keys(uid, mid)
             if slot not in self.cfg.proxy_slots:
-                return f"!Ключ №{slot} в запасе, но на серверах он выключен. Включите на FI и RU: tproxy-slots on {slot}"
+                return f"!Ключ №{slot} в запасе, но на серверах он выключен. Включите на хостах Telegram-прокси: tproxy-slots on {slot}"
             return f"Ключ №{slot} снова свободен"
         elif cmd == "pxe":  # выдать ключ: снова или впервые (a:pxe:<tg>)
             t = int(a[2])
@@ -1723,7 +1723,7 @@ class VpnBot:
 
     def _display_name(self, tg_id: int, pkey: str, email: str) -> str:
         """Как назвать клиента в сообщении этому человеку: админу — имя из панели (с сервером, если серверов
-        несколько), остальным — без имени: «№2 · RU» (номер — порядок привязки, как на главном экране) или пусто."""
+        несколько), остальным — без имени: «№2 · Edge A» (номер — порядок привязки, как на главном экране) или пусто."""
         if self.is_admin(tg_id):
             return self._name_for(tg_id, pkey, email)
         clients = [(self.panels[p], e, None) for p, e in self.store.bindings_of(tg_id) if p in self.panels]
@@ -1733,14 +1733,14 @@ class VpnBot:
         return ""
 
     def _lbl(self, tg_id: int, pkey: str, email: str) -> str:
-        """Вставка после слова «подключение»: « <b>alice</b>» (админу), « №2 · RU» или ничего."""
+        """Вставка после слова «подключение»: « <b>alice</b>» (админу), « №2 · Edge A» или ничего."""
         name = self._display_name(tg_id, pkey, email)
         if not name:
             return ""
         return f" <b>{esc(name)}</b>" if self.is_admin(tg_id) else f" {esc(name)}"
 
     def _binds_label(self, tg_id: int) -> str:
-        """Клиенты аккаунта коротко и без повторов: «alice (RU, FI); bob (RU)»."""
+        """Клиенты аккаунта коротко и без повторов: «alice (Edge A, Edge B); bob (Edge A)»."""
         return self._binds_text([(p, e, None) for p, e in self.store.bindings_of(tg_id) if p in self.panels])
 
     def _who(self, tg_id: int) -> str:

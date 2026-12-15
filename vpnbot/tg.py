@@ -26,7 +26,7 @@ class Telegram:
     def __init__(self, token: str, api_base: str = "https://api.telegram.org", proxy: str = ""):
         self._base = f"{api_base}/bot{token}/"
         # Системный прокси игнорируем: бот ходит напрямую или через явно заданный (config.telegram_proxy —
-        # локальный вход Xray на RU, откуда Telegram напрямую закрыт).
+        # локальный вход Xray).
         self._opener = urllib.request.build_opener(
             urllib.request.ProxyHandler({"http": proxy, "https": proxy} if proxy else {}))
 

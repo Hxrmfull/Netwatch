@@ -49,7 +49,7 @@ def enabled(cfg: Any, store: Any, uid: int) -> bool:
 
 def post(tg: Any, store: Any, uid: int, kind: str, data: str, kb: Optional[list], caption: str = "",
          silent: bool = False) -> Optional[Dict[str, Any]]:
-    """Новое сообщение-виджет. kind — «шаблон[:ключ]» (cl:ru:5 — карточка клиента 5 на ru): по нему бот потом
+    """Новое сообщение-виджет. kind — «шаблон[:ключ]» (cl:edge:5 — карточка клиента 5 на панели edge): по нему бот потом
     понимает, на что отвечать. Общий шаблон шлётся по widget_id; нет его или шаблон сменился — HTML целиком
     с is_shared, новый id запоминается. 403 (бот заблокирован) — None."""
     name = kind.split(":", 1)[0]

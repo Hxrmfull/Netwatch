@@ -67,7 +67,7 @@ class Panel:
         self._token = cfg.token
         ctx = ssl.create_default_context()
         if not cfg.tls_verify:
-            # Панель слушает только 127.0.0.1 (FI) или доступна через SSH-туннель (RU);
+            # Панель доступна по loopback или через SSH-туннель;
             # сертификат выписан на домен, поэтому имя не совпадёт.
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE

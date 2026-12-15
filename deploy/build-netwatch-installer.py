@@ -15,6 +15,8 @@ FILES = (
     "deploy/netwatch-install.sh",
     "deploy/netwatch-backup.sh",
     "deploy/netwatch-setup.py",
+    "deploy/netwatch_pair.py",
+    "deploy/netwatch_pair_tasks.py",
     "deploy/netwatch.py",
     "deploy/netwatch.service",
     "deploy/vpnbot-generic.service",
@@ -73,7 +75,9 @@ printf '%s  %s\\n' '{digest}' "$work/netwatch.tar.gz" | sha256sum --status -c
 tar -xzf "$work/netwatch.tar.gz" -C "$work"
 case "${{1:-}}" in
     install) shift; bash "$work/deploy/netwatch-install.sh" "$@" ;;
-    bot|upgrade-bot|register|revoke|node|--help|-h|"")
+    pair)
+        NETWATCH_INSTALLER_PATH="$(realpath -- "$0")" /usr/bin/python3 "$work/deploy/netwatch-setup.py" "$@" ;;
+    bot|upgrade-bot|register|revoke|node|_pair-worker|--help|-h|"")
         /usr/bin/python3 "$work/deploy/netwatch-setup.py" "$@" ;;
     --*) bash "$work/deploy/netwatch-install.sh" "$@" ;;
     *) printf '%s\\n' 'Unknown command. Run with --help.' >&2; exit 2 ;;

@@ -20,7 +20,7 @@
 | [SHA-256 checksum](https://github.com/Hxrmfull/Netwatch/releases/latest/download/install-vpn-stack.sh.sha256) | Latest |
 
 ```bash
-release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.1.0
+release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.2.0
 curl -fLO "$release/install-vpn-stack.sh" &&
 curl -fLO "$release/install-vpn-stack.sh.sha256" &&
 sha256sum -c install-vpn-stack.sh.sha256 &&
@@ -36,7 +36,7 @@ bash install-vpn-stack.sh --help
 
 ## Install
 
-Requires Linux with systemd and Python 3.10+. Install `python3 ca-certificates qrencode` on a Debian or Ubuntu bot host. On a panel host install `python3 ca-certificates iproute2 iputils-ping mtr-tiny`. Install 3x-ui separately.
+Requires Linux with systemd and Python 3.10+. Install `python3 ca-certificates qrencode openssh-client` on a Debian or Ubuntu bot host. On a panel host install `python3 ca-certificates iproute2 iputils-ping mtr-tiny openssh-server`. Install 3x-ui separately.
 
 ### 1. Prepare VPNBot
 
@@ -60,7 +60,35 @@ location ^~ /netwatch-reports/ {
 }
 ```
 
-### 2. Register each panel
+### 2. Pair a panel over SSH
+
+Run on the primary VPNBot host. The installer needs existing SSH key access
+to the panel and, for HA, the standby. Use root or an administrator who can
+run `sudo -n /usr/bin/python3`. Both bot hosts must reach the panel host over
+SSH, and the panel must be able to upload reports to their HTTPS receivers.
+
+```bash
+sudo --preserve-env=SSH_AUTH_SOCK bash install-vpn-stack.sh pair \
+  --node edge-3 --title 'Edge 3' \
+  --panel-ssh admin@panel.example.org \
+  --primary-report-base https://bot-a.example.org \
+  --standby-ssh admin@bot-b.example.org \
+  --standby-report-base https://bot-b.example.org \
+  --tls-name panel.example.org
+```
+
+Omit both standby options for a single bot host. Specify nonstandard SSH
+ports with `--panel-ssh-port` and `--standby-ssh-port`. Omit `--tls-name`
+for a loopback HTTP panel. For nonstandard panel installations, provide its
+loopback URL using `--panel-url`. The usual 3x-ui port and base path are discovered.
+
+Compare each SSH fingerprint against `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`
+from a trusted console. Enter the management token and optionally a separate
+diagnostic token. The installer configures restricted tunnels, registers
+the panel, installs Netwatch, and waits for the first report on each bot host.
+The command expects a new panel ID and a host without Netwatch already installed.
+
+### Manual registration over an existing protected channel
 
 On the bot host, run the following. Enter a reachable 3x-ui API URL and its management token. Use verified HTTPS or a loopback address through a protected tunnel. For a loopback HTTPS connection, `--tls-name` can specify the certificate hostname.
 
@@ -70,7 +98,7 @@ sudo bash install-vpn-stack.sh register --node edge-1 --title 'Edge 1'
 
 Save the report token it prints. The panel management token stays on the bot host.
 
-### 3. Install Netwatch on the panel host
+#### Install Netwatch on the panel host
 
 Substitute your VPN peer, its monitored TCP ports and your bot's HTTPS hostname.
 
@@ -80,7 +108,7 @@ sudo bash install-vpn-stack.sh node --node edge-1 \
   --report-url https://bot.example.org/netwatch-reports/edge-1
 ```
 
-The installer prompts for the local panel URL, a diagnostic token and the report token. Open the panel's **Clients** menu and check **Status → Reports from connected servers** after about a minute. Repeat steps 2 and 3 with a unique ID for each panel.
+The installer prompts for the local panel URL, a diagnostic token and the report token. Open the panel's **Clients** menu and check **Status → Reports from connected servers** after about a minute. Repeat the registration and installation with a unique ID for each panel.
 
 For HA, register the panel on both bot hosts with the same ID and report token. Pass a second `--report-url` on the Netwatch host. Use `revoke --node edge-1` on each bot host to disconnect it.
 

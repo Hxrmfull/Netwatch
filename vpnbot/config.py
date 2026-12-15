@@ -32,10 +32,10 @@ class PanelConfig:
 class MonitorConfig:
     enabled: bool = False
     interval: int = 60
-    balancer_panel: str = ""              # панель с балансировщиком каскада (ru)
+    balancer_panel: str = ""              # панель с балансировщиком каскада
     balancer_tag: str = ""                # тег балансировщика; пусто — первый найденный
     domains: List[str] = field(default_factory=list)       # проверка сайта и сертификата на :443
-    ports_host: str = ""                  # хост, чьи порты проверяем снаружи (RU)
+    ports_host: str = ""                  # хост для внешних проверок портов
     ports: List[int] = field(default_factory=list)
     relays: Dict[str, str] = field(default_factory=dict)   # имя → URL readyz
     mtproxy: Dict[str, str] = field(default_factory=dict)  # имя → host:port
@@ -64,7 +64,7 @@ class AgentConfig:
 class HaConfig:
     """Два экземпляра бота (vpnbot.ha): основной (primary) и запасной (standby)."""
     enabled: bool = False
-    node: str = ""                        # имя узла для сообщений: «FI», «RU»
+    node: str = ""                        # настраиваемое имя узла для сообщений
     role: str = "primary"                 # primary | standby
     listen: str = "127.0.0.1:18098"       # смотритель; снаружи — через nginx по секретному пути
     peer_base: str = ""                   # https://<домен соседа>/ (путь — общий секрет ha_slug)
@@ -119,11 +119,11 @@ class Config:
     proxy_hosts: List["ProxyHost"] = field(default_factory=list)  # те же входы — для личных ссылок
     proxy_slots: Dict[int, str] = field(default_factory=dict)  # слот → секрет (tproxy-slots), только включённые
     expiry_remind_days: List[int] = field(default_factory=lambda: [3, 1])
-    # Служебные клиенты (например, клиенты каскада на FI): бот не даёт их удалить или выключить.
+    # Служебные клиенты (например, клиенты каскада): бот не даёт их удалить или выключить.
     protected_clients: Dict[str, List[str]] = field(default_factory=dict)
     quiet_hours: List[int] = field(default_factory=lambda: [0, 7])  # [с, до) — оповещения без звука
     quiet_utc_offset: int = 3  # часовой пояс тихих часов (UTC+3 — Москва), не зависит от времени сервера
-    telegram_proxy: str = ""  # http://127.0.0.1:PORT — Telegram через локальный вход Xray (RU: напрямую закрыт)
+    telegram_proxy: str = ""  # http://127.0.0.1:PORT — Telegram через локальный вход Xray
     ha: HaConfig = field(default_factory=HaConfig)
     netwatch_tokens: Dict[str, str] = field(default_factory=dict, repr=False)
     netwatch_port: int = 18097

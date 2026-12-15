@@ -94,8 +94,8 @@ def restart(unit):
     command("systemctl", "is-active", "--quiet", unit)
 
 
-def hidden(prompt):
-    value = getpass.getpass(prompt).strip()
+def hidden(prompt, *, default=None):
+    value = getpass.getpass(prompt).strip() or default
     if not value or any(not 33 <= ord(c) <= 126 for c in value):
         raise ValueError("empty or invalid credential")
     return value
@@ -209,7 +209,7 @@ def management_panel(args, token):
                        strict_transport=True, tls_name=args.tls_name)
 
 
-def register(args):
+def register(args, *, management_token=None, upload_token=None):
     if not (BOT / "vpnbot/netwatch_receiver.py").is_file() or not CONFIG.is_file():
         raise ValueError("install or upgrade VPNBot before registering a server")
     raw = json.loads(CONFIG.read_bytes())
@@ -230,10 +230,10 @@ def register(args):
             raise ValueError("this release supports up to 32 panels per VPNBot")
         if not 1 <= len(args.title.strip()) <= 48:
             raise ValueError("title must contain 1–48 characters")
-        admin_token = hidden("3x-ui management token: ")
+        admin_token = management_token or hidden("3x-ui management token: ")
         panel = management_panel(args, admin_token)
         Panel(panel).clients(force=True)
-        token = getpass.getpass("Upload token from the other bot host, or Enter to generate: ").strip()
+        token = upload_token or getpass.getpass("Upload token from the other bot host, or Enter to generate: ").strip()
         token = token or secrets.token_urlsafe(32)
         if not UPLOAD_TOKEN.fullmatch(token):
             raise ValueError("invalid upload token")
@@ -269,11 +269,17 @@ def register(args):
         if running:
             restart("vpnbot.service")
         raise
-    if args.action != "revoke":
+    if args.action != "revoke" and upload_token is None:
         print(f"Netwatch report token for {args.node}: {token}")
 
 
-def install_node(args):
+def node_files():
+    modules = ("__init__.py", "config.py", "panel.py", "netwatch_panel.py", "netwatch_history.py", "netwatch_wire.py")
+    return (NW_CONFIG, NW_DROP_IN, NW_UNIT, NW_CREDENTIALS / "panel_token", NW_CREDENTIALS / "report_token",
+            NW_BIN, *(NW_LIB / name for name in modules))
+
+
+def install_node(args, *, diagnostic_token=None, upload_token=None):
     if NW_CONFIG.exists() or NW_DROP_IN.exists() or NW_UNIT.exists():
         raise ValueError("Netwatch configuration already exists. Review the existing service before pairing it.")
     if not 1 <= len(args.report_url) <= 2:
@@ -282,8 +288,8 @@ def install_node(args):
     if any(not urlsplit(url).path.endswith("/netwatch-reports/" + args.node) for url in urls):
         raise ValueError("end each report URL with /netwatch-reports/" + args.node)
     panel_url = private_url(args.panel_url or hidden("Local 3x-ui URL: "), loopback_only=True)
-    token = hidden("3x-ui diagnostic token: ")
-    report_token = hidden("Netwatch report token: ")
+    token = diagnostic_token or hidden("3x-ui diagnostic token: ")
+    report_token = upload_token or hidden("Netwatch report token: ")
     if not UPLOAD_TOKEN.fullmatch(report_token):
         raise ValueError("invalid upload token")
     sample, _ = PanelInventory(panel_url, token, secrets.token_bytes(32), args.tls_name).collect()
@@ -291,11 +297,8 @@ def install_node(args):
         raise ValueError("the diagnostic token cannot read profiles and Xray configuration")
     panel_file = NW_CREDENTIALS / "panel_token"
     report_file = NW_CREDENTIALS / "report_token"
-    modules = ("__init__.py", "config.py", "panel.py", "netwatch_panel.py", "netwatch_history.py", "netwatch_wire.py")
-    files = (NW_CONFIG, NW_DROP_IN, NW_UNIT, panel_file, report_file, NW_BIN,
-             *(NW_LIB / name for name in modules))
     try:
-        with restore_on_error(files):
+        with restore_on_error(node_files()):
             command("bash", str(ROOT / "deploy/netwatch-install.sh"), "--node", args.node, "--peer", args.peer,
                     "--ports", args.ports, "--families", args.families, "--refs", args.refs)
             NW_CREDENTIALS.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -325,6 +328,11 @@ def node_id(value):
 
 
 def main():
+    if sys.argv[1:] == ["_pair-worker"]:
+        if os.geteuid() != 0:
+            return 1
+        from netwatch_pair import worker
+        return worker(sys.modules[__name__])
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("bot").add_argument("--admin-id", type=int, required=True)
@@ -343,10 +351,16 @@ def main():
     node.add_argument("--families", default="4,6", choices=["4", "6", "4,6"], metavar="4|6|4,6")
     node.add_argument("--refs", default="")
     node.add_argument("--report-url", action="append", required=True)
+    from netwatch_pair import add_pair_arguments
+    add_pair_arguments(commands.add_parser("pair", help="configure SSH tunnels and register a new panel"))
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.exit(1, "Run this command as root.\n")
     try:
+        if args.action == "pair":
+            from netwatch_pair import pair
+            pair(args, sys.modules[__name__])
+            return 0
         with open("/run/netwatch-setup.lock", "a", encoding="utf-8") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if args.action in {"bot", "upgrade-bot"}:

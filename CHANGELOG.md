@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
+### Added
+
+- One-command pairing via restricted persistent SSH tunnels, with panel registration and verified report delivery.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added
@@ -13,5 +19,7 @@
 - Registration, client management and individual Netwatch reports for up to 32 panels.
 - Independent report upload credentials per node, with optional delivery to two receivers.
 
-[Unreleased]: https://github.com/Hxrmfull/Netwatch/compare/v0.1.0...main
+[Unreleased]: https://github.com/Hxrmfull/Netwatch/compare/v0.2.0...main
 [0.1.0]: https://github.com/Hxrmfull/Netwatch/releases/tag/v0.1.0
+
+[0.2.0]: https://github.com/Hxrmfull/Netwatch/compare/v0.1.0...v0.2.0

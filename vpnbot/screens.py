@@ -50,7 +50,7 @@ def status(store: Store, enabled: bool = True) -> str:
     cas = snap.get("cascade") or {}
     if cas.get("chans"):
         active = cas.get("active") or "—"
-        parts.append(R.h(4, f"🔀 Каскад RU → FI: сейчас через «{R.e(active)}»"))
+        parts.append(R.h(4, f"🔀 Каскад VPN: сейчас через «{R.e(active)}»"))
         crow = []
         for c in sorted(cas["chans"], key=lambda c: c.get("cost", 1)):
             name = R.e(c["tag"])
@@ -69,7 +69,7 @@ def status(store: Store, enabled: bool = True) -> str:
         return R.details(head, body, open_=bool(bad))
 
     for prefixes, title in ((("relay", "mtproxy"), "Telegram-прокси"), (("site", "cert"), "Сайты и сертификаты"),
-                            (("port",), "Порты RU снаружи")):
+                            (("port",), "Внешние порты")):
         g = group(prefixes, title)
         if g:
             parts.append(g)

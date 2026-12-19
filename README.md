@@ -20,7 +20,7 @@
 | [SHA-256 checksum](https://github.com/Hxrmfull/Netwatch/releases/latest/download/install-vpn-stack.sh.sha256) | Latest |
 
 ```bash
-release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.2.0
+release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.3.0
 curl -fLO "$release/install-vpn-stack.sh" &&
 curl -fLO "$release/install-vpn-stack.sh.sha256" &&
 sha256sum -c install-vpn-stack.sh.sha256 &&
@@ -33,6 +33,7 @@ bash install-vpn-stack.sh --help
 - Supports a fresh VPNBot or an upgrade of an existing deployment under `/opt/vpnbot`.
 - Adds up to 32 panels to one VPNBot. Administrators can manage clients and read or export each node's report.
 - Sends reports to one or two VPNBot receivers. A node retains its local history during an upload outage.
+- Installs Telegram WEB proxies and checks that Telegram replies through them. VPNBot can issue, rotate and revoke proxy keys.
 
 ## Install
 
@@ -111,6 +112,10 @@ sudo bash install-vpn-stack.sh node --node edge-1 \
 The installer prompts for the local panel URL, a diagnostic token and the report token. Open the panel's **Clients** menu and check **Status → Reports from connected servers** after about a minute. Repeat the registration and installation with a unique ID for each panel.
 
 For HA, register the panel on both bot hosts with the same ID and report token. Pass a second `--report-url` on the Netwatch host. Use `revoke --node edge-1` on each bot host to disconnect it.
+
+## Telegram WEB proxy
+
+See the [proxy guide](PROXY.md) for a fresh installation, monitoring and key management.
 
 ## Build from source
 

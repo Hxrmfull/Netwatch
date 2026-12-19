@@ -387,12 +387,30 @@ class Watch:
             from vpnbot.netwatch_history import publish
             try:
                 report = self.history.report(self.args.node, list(self.latest.values()))
+                proxy = self.history.get("telegram_proxy")
+                if proxy and os.environ.get("NETWATCH_TELEGRAM_PROXY") == "1":
+                    report["telegram_proxy"] = proxy
                 publish(self.args.report, {**report, "peer_target": self.args.peer,
                                            "peer_ips": list(map(str, self.args.peer_ip))})
                 return True
             except (OSError, ValueError, sqlite3.Error) as error:
                 log(json.dumps({"type": "report_error", "error": type(error).__name__}))
         return False
+
+    def poll_telegram_proxy(self):
+        from vpnbot.netwatch_proxy import probe
+        try:
+            path = Path(os.environ["CREDENTIALS_DIRECTORY"]) / "telegram_proxy"
+            result = probe(json.loads(path.read_bytes()))
+        except (OSError, KeyError, ValueError):
+            result = {"ok": False, "stage": "configuration", "error": "credential_unavailable", "latency_ms": 0}
+        now = time.time()
+        previous = self.history.get("telegram_proxy") or {}
+        failures = 0 if result["ok"] else previous.get("consecutive_failures", 0) + 1
+        result.update(ts=now, consecutive_failures=failures, last_ok=now if result["ok"] else previous.get("last_ok"))
+        result["incident_since"] = (None if result["ok"] else
+                                    previous.get("incident_since") or (now if failures >= 3 else None))
+        self.event("telegram_proxy_sample", **result, _state=("telegram_proxy", result))
 
     def upload_report(self):
         from vpnbot.netwatch_history import REPORT_LIMIT
@@ -593,15 +611,26 @@ class Watch:
         self.event("started")
         with (cf.ThreadPoolExecutor(max_workers=12) as pool, cf.ThreadPoolExecutor(max_workers=1) as slow,
               cf.ThreadPoolExecutor(max_workers=1) as panel_pool,
-              cf.ThreadPoolExecutor(max_workers=1) as upload_pool):
-            job = panel_job = upload_job = None
-            next_panel = 0
+              cf.ThreadPoolExecutor(max_workers=1) as upload_pool,
+              cf.ThreadPoolExecutor(max_workers=1) as proxy_pool):
+            job = panel_job = upload_job = proxy_job = None
+            next_panel = next_proxy = 0
             panel_interval = self.args.panel_interval
             while not self.stop.is_set():
                 started = time.monotonic()
                 self.tick(pool)
                 job = self.schedule_snapshot(slow, job, time.monotonic())
                 now = time.monotonic()
+                if proxy_job and proxy_job.done():
+                    try:
+                        proxy_job.result()
+                    except (OSError, ValueError, sqlite3.Error):
+                        self.event("telegram_proxy_poll_error")
+                    proxy_job = None
+                if (self.history and os.environ.get("NETWATCH_TELEGRAM_PROXY") == "1"
+                        and proxy_job is None and now >= next_proxy):
+                    proxy_job = proxy_pool.submit(self.poll_telegram_proxy)
+                    next_proxy = now + 120
                 if panel_job and panel_job.done():
                     try:
                         unavailable = panel_job.result()

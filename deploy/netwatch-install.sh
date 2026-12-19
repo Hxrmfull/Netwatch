@@ -35,11 +35,11 @@ args=(--node "$node" --peer "$peer" --ports "$ports" --families "$families" "--r
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 /usr/bin/python3 "$DIST/netwatch.py" --check-config "${args[@]}"
 PKG="$DIST/../vpnbot"
-for f in __init__.py config.py panel.py netwatch_panel.py netwatch_history.py netwatch_wire.py; do
+for f in __init__.py config.py panel.py netwatch_panel.py netwatch_history.py netwatch_wire.py mtproto.py netwatch_proxy.py; do
   test -r "$PKG/$f" || { echo "missing $PKG/$f" >&2; exit 1; }
 done
 install -d -m 755 /usr/local/lib/netwatch/vpnbot
-for f in __init__.py config.py panel.py netwatch_panel.py netwatch_history.py netwatch_wire.py; do
+for f in __init__.py config.py panel.py netwatch_panel.py netwatch_history.py netwatch_wire.py mtproto.py netwatch_proxy.py; do
   install -m 644 "$PKG/$f" "/usr/local/lib/netwatch/vpnbot/$f"
 done
 install -m 755 "$DIST/netwatch.py" /usr/local/sbin/netwatch

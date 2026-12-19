@@ -18,10 +18,12 @@ from . import screens, texts, views, widgets
 from .agentrx import agent_enabled, latest_reports
 from .config import Config, ProxyLink, webproxy_link
 from .deliver import Out
+from .ha import Peer
 from .monitor import render_status, status_data, status_kb
 from .netwatch_history import read_report
 from .netwatch_view import agent_evidence, chain_candidates, compare_directions, incident_line, report_text
 from .panel import Panel, PanelError
+from .proxy_keys import change as change_proxy_keys
 from .store import Store
 from .tg import Telegram, TelegramError
 from .util import (QrError, _to_seconds, client_name, client_usage, display_name, esc, fmt_ago, fmt_date, link_title, qr_png,
@@ -388,18 +390,40 @@ class VpnBot:
             if slot is None:
                 continue
             self.store.retire_proxy_slot(slot)
+            status = (self._change_proxy_keys("off", [slot]) if self.cfg.proxy_control else
+                      f"Отключите его на серверах Telegram-прокси.\n<code>tproxy-slots off {slot}</code>")
             for aid in self.cfg.admin_ids:
                 self.out.notify(aid, views.simple(
                     f"✈️ У {display_name(self.store.user(t), t)} больше нет подключений — его ключ прокси №{slot} "
-                    f"отозван в боте. Отключите его на серверах — на хостах Telegram-прокси:\n<code>tproxy-slots off {slot}</code>",
+                    f"отозван в боте. {status}",
                     [[_btn("✈️ Ключи прокси", "a:px")]]))
 
     def _pending_off(self) -> List[int]:
-        """Отозванные в боте слоты, которые на серверах ещё включены."""
+        """Отозванные слоты без подтверждения отключения от всех хостов."""
+        if self.cfg.proxy_control:
+            nodes = set(self.cfg.proxy_control)
+            return sorted(s for s, _, _, retired in self.store.proxy_slot_rows() if retired is not None
+                          and set((self.store.get(f"px:ack:{s}") or "").split(",")) != nodes)
         return sorted(s for s, _, _, retired in self.store.proxy_slot_rows()
                       if retired is not None and s in self.cfg.proxy_slots)
 
-    def _admin_proxy_keys(self, uid: int, mid: Optional[int]) -> None:
+    def _request_proxy_keys(self, action, slots):
+        nodes = self.cfg.proxy_control
+        h = self.cfg.ha
+        peer = Peer(h.peer_base, h.slug, h.token) if "ha-peer" in nodes.values() else None
+        return change_proxy_keys(nodes, action, slots, peer=peer)
+
+    def _change_proxy_keys(self, action, slots):
+        result = self._request_proxy_keys(action, slots)
+        if not result:
+            return "Выполните команду на хостах Telegram-прокси."
+        confirmed = sorted(name for name, ok in result.items() if ok)
+        if action == "off":
+            for slot in slots:
+                self.store.put(f"px:ack:{slot}", ",".join(confirmed))
+        return ", ".join(f"{name} — {'применено' if ok else 'нет подтверждения'}" for name, ok in result.items())
+
+    def _admin_proxy_keys(self, uid: int, mid: Optional[int], operation: str = "") -> None:
         kb = []
         if not self._slots_on():
             text = ("<b>✈️ Ключи прокси</b>\nЛичные ключи не настроены — у всех общие ссылки. "
@@ -427,9 +451,12 @@ class VpnBot:
             pending = self._pending_off()
             if pending:
                 nums = " ".join(map(str, pending))
-                text += (f"\n⚠️ Отозваны, но ещё работают: №{', №'.join(map(str, pending))}. "
-                         f"Выполните на хостах Telegram-прокси:\n<code>tproxy-slots off {nums}</code>")
+                text += f"\n⚠️ Нет подтверждения отключения на всех хостах: №{', №'.join(map(str, pending))}."
+                if not self.cfg.proxy_control:
+                    text += f"\nВыполните на хостах Telegram-прокси:\n<code>tproxy-slots off {nums}</code>"
             kb = [[_btn(f"{self._who(t)} — №{s}"[:60], f"a:px:u:{t}")] for s, t in rows]
+            if pending and self.cfg.proxy_control:
+                kb.append([_btn("Повторить отключение ключей", "a:pxoff")])
             kb += [[_btn(f"🚫 {self._who(t)} — без прокси"[:60], f"a:px:u:{t}")]
                    for t in sorted(self.store.bound_users()) if self._proxy_off(t)]
             kb += [[_btn(f"♻️ Вернуть №{s} в запас (отозван)", f"a:pxf:{s}")]
@@ -442,6 +469,8 @@ class VpnBot:
             text += "\nСейчас подключено (сессий): " + ", ".join(
                 f"{esc(n)} — {v if v is not None else 'нет данных'}" for n, v in sessions) + \
                 ". По отдельным ключам relay не считает."
+        if operation:
+            text += "\n" + esc(operation)
         kb.append([_btn("⬅️ Настройки", "a:set")])
         self._show(uid, mid, views.simple(text, kb))
 
@@ -544,6 +573,13 @@ class VpnBot:
         data = cq.get("data") or ""
         msg = cq.get("message") or {}
         mid = msg.get("message_id")
+        proxy_change = (self.cfg.proxy_control and self.is_admin(uid) and data.startswith("a:")
+                        and data.split(":", 2)[1] in {"pxd!", "pxr!", "pxs!", "pxf!", "pxoff"})
+        if proxy_change:
+            try:
+                self.tg.answer(cq["id"], "Применяю настройки на прокси-серверах…")
+            except TelegramError:
+                pass
         try:
             if data.startswith("a:") and self.is_admin(uid):
                 note = self._admin_callback(uid, data, mid)
@@ -563,6 +599,10 @@ class VpnBot:
             log.exception("callback %s failed", data[:20])
             note = "!Что-то пошло не так. Попробуйте ещё раз."
         alert = bool(note) and note.startswith("!")
+        if proxy_change:
+            if note:
+                self._send(uid, esc(note[1:] if alert else note))
+            return
         try:
             self.tg.answer(cq["id"], (note[1:] if alert else note)[:190] if note else None, alert)
         except TelegramError:
@@ -1361,8 +1401,7 @@ class VpnBot:
                 self._show(uid, mid, views.simple(
                     f"{who}\nКлюч прокси №{slot}. Его ссылки — кнопками «📋» ниже (переслать человеку заново). "
                     f"Если ссылка ушла посторонним — выдайте новый ключ: человеку придут новые ссылки. Если прокси "
-                    f"человеку больше не нужен — отзовите ключ без замены. Старый ключ отключится после команды "
-                    f"на серверах.",
+                    f"человеку больше не нужен — отзовите ключ без замены.",
                     [[views.R.kbtn(f"📋 {p.title}", copy=p.url)] for p in links[:2]] +
                     [[_btn("🔄 Выдать новый ключ", f"a:pxr:{t}", "danger")],
                      [_btn("🗑 Отозвать ключ", f"a:pxd:{t}", "danger")],
@@ -1370,6 +1409,11 @@ class VpnBot:
                      [_btn("⬅️ Назад", "a:px")]]))
             else:
                 self._admin_proxy_keys(uid, mid)
+        elif cmd == "pxoff":
+            pending = self._pending_off()
+            status = self._change_proxy_keys("off", pending) if pending else "Все отключения подтверждены"
+            self._admin_proxy_keys(uid, mid, status)
+            return None
         elif cmd in ("pxr", "pxr!"):  # новый ключ прокси: a:pxr:<tg> → a:pxr!:<tg>
             t = int(a[2])
             slot = self.store.proxy_slot_of(t)
@@ -1381,12 +1425,13 @@ class VpnBot:
                     ("Да, выдать", f"a:pxr!:{t}"), ("Нет", f"a:px:u:{t}")))
                 return None
             self.store.retire_proxy_slot(slot)
+            status = self._change_proxy_keys("off", [slot])
             if not self._proxies_for(t):
-                self._admin_proxy_keys(uid, mid)
-                return "!Свободных ключей нет — старый отозван, нового не выдано"
+                self._admin_proxy_keys(uid, mid, f"Отключение №{slot}: {status}")
+                return "!Свободных ключей нет"
             self._notify_proxies(t)
-            self._admin_proxy_keys(uid, mid)
-            return f"Новый ключ выдан, старый №{slot} отключите на серверах"
+            self._admin_proxy_keys(uid, mid, f"Отключение №{slot}: {status}")
+            return "Новый ключ выдан"
         elif cmd in ("pxd", "pxd!"):  # отозвать ключ без замены: a:pxd:<tg> → a:pxd!:<tg>
             t = int(a[2])
             slot = self.store.proxy_slot_of(t)
@@ -1401,23 +1446,25 @@ class VpnBot:
             self.store.retire_proxy_slot(slot)
             self.store.put(f"px:off:{t}", "1")
             self.store.delete(f"px:{t}")  # если вернуть доступ — придут «ваши личные ссылки»
-            self._admin_proxy_keys(uid, mid)
-            return f"Ключ №{slot} отозван — отключите его на серверах (команда на экране)"
+            status = self._change_proxy_keys("off", [slot])
+            self._admin_proxy_keys(uid, mid, f"Отключение №{slot}: {status}")
+            return None
         elif cmd in ("pxs", "pxs!"):  # заменить общий ключ: a:pxs → a:pxs!
             old = self._shared_slot()
             if old is None:
                 return "Общего ключа нет — свободных не осталось"
             if cmd == "pxs":
                 self._show(uid, mid, views.confirm(
-                    f"Заменить общий ключ №{old}? Старые общие ссылки перестанут работать после команды на серверах "
+                    f"Заменить общий ключ №{old}? После отключения ключа на серверах старые ссылки перестанут работать "
                     f"— у всех, кому вы их пересылали.", ("Да, заменить", "a:pxs!"), ("Нет", "a:px")))
                 return None
             self.store.retire_proxy_slot(old)
+            status = self._change_proxy_keys("off", [old])
             new = self._shared_slot()
-            self._admin_proxy_keys(uid, mid)
+            self._admin_proxy_keys(uid, mid, f"Отключение №{old}: {status}")
             if new is None:
-                return "!Свободных ключей нет — старый общий отозван, нового нет"
-            return f"Новый общий ключ №{new}; старый №{old} отключите на серверах"
+                return "!Свободных ключей нет"
+            return f"Новый общий ключ №{new}"
         elif cmd in ("pxb", "pxb!"):  # снять ключ с аккаунта и вернуть в запас: a:pxb:<tg> → a:pxb!:<tg>
             t = int(a[2])
             slot = self.store.proxy_slot_of(t)
@@ -1447,7 +1494,13 @@ class VpnBot:
                     f"прежний владелец снова сможет им пользоваться. Только если ключ не утекал.",
                     ("Да, в запас", f"a:pxf!:{slot}"), ("Нет", "a:px"), danger=False))
                 return None
+            if self.cfg.proxy_control and slot in self.cfg.proxy_slots:
+                result = self._request_proxy_keys("on", [slot])
+                if not all(result.values()):
+                    self._change_proxy_keys("off", [slot])
+                    return "!Нет подтверждения от всех хостов. Ключ остаётся отозванным."
             self.store.release_proxy_slot(slot)
+            self.store.delete(f"px:ack:{slot}")
             self._admin_proxy_keys(uid, mid)
             if slot not in self.cfg.proxy_slots:
                 return f"!Ключ №{slot} в запасе, но на серверах он выключен. Включите на хостах Telegram-прокси: tproxy-slots on {slot}"
@@ -2011,7 +2064,9 @@ class VpnBot:
         for path in (cfg.netwatch_report, cfg.netwatch_peer_report):
             report = read_report(path) if path else None
             if report and 0 <= now - report["ts"] <= 180:
-                self._notify_netwatch_incidents(report, now, max(120, cfg.netwatch_alert_after))
+                threshold = max(120, cfg.netwatch_alert_after)
+                self._notify_netwatch_incidents(report, now, threshold)
+                self._notify_proxy_incident(report, now, threshold)
         for key in self.store.keys("netwatch:alert:"):
             value = self.store.get(key)
             if value and int(value.rsplit(":", 1)[-1]) < now - 14 * 86400:
@@ -2032,6 +2087,30 @@ class VpnBot:
                 text = f"Netwatch · {report['source']}\n{incident_line(row)}"
                 if self.out.notify(uid, views.simple(text)):
                     self.store.put(key, f"{state}:{int(now)}")
+
+    def _notify_proxy_incident(self, report, now, threshold):
+        sample = report.get("telegram_proxy")
+        if not isinstance(sample, dict):
+            return
+        stamp = sample.get("ts")
+        if not isinstance(stamp, (int, float)) or not 0 <= now - stamp <= 300:
+            return
+        opened = sample.get("incident_since")
+        recovered = sample.get("ok") is True
+        if not recovered and (not isinstance(opened, (int, float)) or now - opened < threshold):
+            return
+        source = esc(str(report["source"]))
+        stage = esc(str(sample.get("stage", "?"))[:32])
+        error = esc(str(sample.get("error", "?"))[:32])
+        for uid in sorted(self.cfg.admin_ids):
+            key = f"netwatch:alert:telegram-proxy:{report['source']}:{uid}"
+            marked = self.store.get(key).startswith("open:")
+            if marked == (not recovered):
+                continue
+            text = (f"Netwatch · {source}\nTelegram WEB-прокси восстановился." if recovered else
+                    f"Netwatch · {source}\nTelegram WEB-прокси · сбой на этапе {stage} ({error}).")
+            if self.out.notify(uid, views.simple(text)):
+                self.store.put(key, f"{'ended' if recovered else 'open'}:{int(now)}")
 
     def _status_view(self) -> View:
         return View(screens.status(self.store, self.cfg.monitor.enabled), render_status(self.store, self.cfg),

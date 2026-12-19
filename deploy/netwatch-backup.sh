@@ -29,6 +29,10 @@ files=(
   usr/local/lib/netwatch/vpnbot/netwatch_panel.py
   usr/local/lib/netwatch/vpnbot/netwatch_history.py
   usr/local/lib/netwatch/vpnbot/netwatch_wire.py
+  usr/local/lib/netwatch/vpnbot/mtproto.py
+  usr/local/lib/netwatch/vpnbot/netwatch_proxy.py
+  etc/systemd/system/netwatch.service.d/85-netwatch-telegram-proxy.conf
+  etc/netwatch/credentials/telegram_proxy
 )
 tree=etc/systemd/system/netwatch.service.d
 

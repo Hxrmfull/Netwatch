@@ -18,6 +18,10 @@ FILES = (
     "deploy/netwatch_pair.py",
     "deploy/netwatch_pair_tasks.py",
     "deploy/netwatch.py",
+    "deploy/netwatch-proxy.py",
+    "deploy/netwatch-proxy-control.py",
+    "deploy/netwatch_proxy_setup.py",
+    "deploy/tproxy-slots.py",
     "deploy/netwatch.service",
     "deploy/vpnbot-generic.service",
     "vpnbot/__init__.py",
@@ -32,9 +36,11 @@ FILES = (
     "vpnbot/mtproto.py",
     "vpnbot/netwatch_history.py",
     "vpnbot/netwatch_panel.py",
+    "vpnbot/netwatch_proxy.py",
     "vpnbot/netwatch_receiver.py",
     "vpnbot/netwatch_view.py",
     "vpnbot/netwatch_wire.py",
+    "vpnbot/proxy_keys.py",
     "vpnbot/panel.py",
     "vpnbot/rich.py",
     "vpnbot/screens.py",
@@ -75,6 +81,7 @@ printf '%s  %s\\n' '{digest}' "$work/netwatch.tar.gz" | sha256sum --status -c
 tar -xzf "$work/netwatch.tar.gz" -C "$work"
 case "${{1:-}}" in
     install) shift; bash "$work/deploy/netwatch-install.sh" "$@" ;;
+    proxy) shift; /usr/bin/python3 "$work/deploy/netwatch-proxy.py" "$@" ;;
     pair)
         NETWATCH_INSTALLER_PATH="$(realpath -- "$0")" /usr/bin/python3 "$work/deploy/netwatch-setup.py" "$@" ;;
     bot|upgrade-bot|register|revoke|node|_pair-worker|--help|-h|"")

@@ -127,6 +127,7 @@ class Config:
     ha: HaConfig = field(default_factory=HaConfig)
     netwatch_tokens: Dict[str, str] = field(default_factory=dict, repr=False)
     netwatch_port: int = 18097
+    proxy_control: Dict[str, str] = field(default_factory=dict)
 
     @property
     def netwatch_directory(self):
@@ -290,6 +291,20 @@ def load(path: str) -> Config:
     except (ConfigError, ValueError, AttributeError):
         proxy_slots = {}  # личные ключи не настроены — общие ссылки, как раньше
 
+    proxy_control = raw.get("proxy_control", {})
+    if not isinstance(proxy_control, dict) or len(proxy_control) > 8 or any(
+        not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}", name)
+        or not isinstance(path, str)
+        or (path != "ha-peer" and not re.fullmatch(
+            r"/run/netwatch-proxy(?:-client)?/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,61}\.sock", path))
+        for name, path in proxy_control.items()
+    ):
+        raise ConfigError("invalid proxy_control sockets")
+    if "ha-peer" in proxy_control.values() and (
+        not ha.enabled or "/run/netwatch-proxy/keys.sock" not in proxy_control.values()
+        or list(proxy_control.values()).count("ha-peer") != 1
+    ):
+        raise ConfigError("proxy HA control requires one peer and the local control socket")
     return Config(
         bot_token=_read_secret(raw.get("bot_token_secret", "bot_token"), cred_dir),
         admin_ids=admin_ids,
@@ -310,6 +325,7 @@ def load(path: str) -> Config:
         proxies=proxies,
         proxy_hosts=proxy_hosts,
         proxy_slots=proxy_slots,
+        proxy_control=proxy_control,
         expiry_remind_days=[int(x) for x in raw.get("expiry_remind_days", [3, 1])],
         quiet_hours=[int(x) for x in raw.get("quiet_hours", [0, 7])],
         protected_clients={str(k): [str(e) for e in v] for k, v in (raw.get("protected_clients") or {}).items()},

@@ -274,7 +274,8 @@ def register(args, *, management_token=None, upload_token=None):
 
 
 def node_files():
-    modules = ("__init__.py", "config.py", "panel.py", "netwatch_panel.py", "netwatch_history.py", "netwatch_wire.py")
+    modules = ("__init__.py", "config.py", "panel.py", "netwatch_panel.py", "netwatch_history.py",
+               "netwatch_wire.py", "mtproto.py", "netwatch_proxy.py")
     return (NW_CONFIG, NW_DROP_IN, NW_UNIT, NW_CREDENTIALS / "panel_token", NW_CREDENTIALS / "report_token",
             NW_BIN, *(NW_LIB / name for name in modules))
 
@@ -333,7 +334,7 @@ def main():
             return 1
         from netwatch_pair import worker
         return worker(sys.modules[__name__])
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Telegram WEB proxy commands: proxy --help")
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("bot").add_argument("--admin-id", type=int, required=True)
     commands.add_parser("upgrade-bot")

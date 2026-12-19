@@ -25,6 +25,9 @@ import sys
 import tempfile
 import threading
 import time
+import re
+import secrets
+from contextlib import closing
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -32,6 +35,8 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 from .netwatch_history import REPORT_LIMIT, encode, publish, read_report
 from .config import Config, ConfigError, load
+from .netwatch_proxy import NoRedirect
+from .proxy_keys import change_at
 
 log = logging.getLogger("vpnbot.ha")
 
@@ -41,6 +46,8 @@ MAX_BODY = 64 << 20      # предел снимка базы
 TICK = 5                 # как часто смотреть на дочерний процесс, с
 CONFLICT_HOLD = 1800     # после 409 запасной не поднимается столько секунд (связь между экземплярами потеряна)
 SQLITE_MAGIC = b"SQLite format 3\x00"
+PROXY_CONTROL_LIMIT = 1024
+PROXY_CONTROL_SOCKET = "/run/netwatch-proxy/keys.sock"
 
 
 # --- подпись запросов -------------------------------------------------------
@@ -121,13 +128,25 @@ class Peer:
         self.timeout = timeout
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-    def _req(self, method: str, name: str, body: bytes = b"", timeout: Optional[float] = None, limit=MAX_BODY) -> Tuple[int, bytes]:
+    def _req(self, method: str, name: str, body: bytes = b"", timeout: Optional[float] = None, limit=MAX_BODY,
+             opener=None) -> Tuple[int, bytes]:
         ts = str(int(time.time()))
         req = urllib.request.Request(self.base + name, data=body if method == "POST" else None, method=method,
                                      headers={"X-HA-Ts": ts, "X-HA-Sig": sign(self.token, method, "/" + name, ts, body),
                                               "Content-Type": "application/octet-stream"})
-        with self._opener.open(req, timeout=timeout or self.timeout) as resp:
+        with (opener or self._opener).open(req, timeout=timeout or self.timeout) as resp:
             return resp.status, resp.read(limit + 1)
+
+    def proxy_key_change(self, action, slots):
+        body = json.dumps({"action": action, "slots": slots, "nonce": secrets.token_hex(16)}).encode()
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+        try:
+            code, answer = self._req("POST", "proxy-keys", body, timeout=8 if action == "check" else 36,
+                                     limit=PROXY_CONTROL_LIMIT, opener=opener)
+            return code == 200 and json.loads(answer) == {"ok": True}
+        except (OSError, ValueError):
+            return False
+
 
     def status(self) -> Optional[Dict[str, Any]]:
         try:
@@ -385,6 +404,21 @@ class Supervisor:
             self._stop_child()
 
 
+def proxy_request(cfg, body, now):
+    request = json.loads(body)
+    if not isinstance(request, dict) or set(request) != {"action", "slots", "nonce"}:
+        raise ValueError("invalid proxy control request")
+    nonce = request["nonce"]
+    if not isinstance(nonce, str) or not re.fullmatch(r"[a-f0-9]{32}", nonce):
+        raise ValueError("invalid request nonce")
+    path = os.path.join(os.path.dirname(cfg.db_path), "proxy-key-requests.sqlite")
+    with closing(sqlite3.connect(path, timeout=2)) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS requests(nonce TEXT PRIMARY KEY, received REAL NOT NULL)")
+        db.execute("DELETE FROM requests WHERE received < ?", (now - SIG_WINDOW * 2 - 60,))
+        accepted = db.execute("INSERT OR IGNORE INTO requests VALUES(?, ?)", (nonce, now)).rowcount
+    return bool(accepted) and change_at(PROXY_CONTROL_SOCKET, request["action"], request["slots"])
+
+
 def make_handler(sup: Supervisor):
     token, prefix = sup.ha.token, "/" + sup.ha.slug.strip("/")
 
@@ -426,11 +460,20 @@ def make_handler(sup: Supervisor):
                 return self._send(400, b"{}")
             if n < 0:
                 return self._send(400, b"{}")
-            if n > (REPORT_LIMIT if path == "/netwatch" else MAX_BODY):
+            limits = {"/netwatch": REPORT_LIMIT, "/proxy-keys": PROXY_CONTROL_LIMIT}
+            if n > limits.get(path, MAX_BODY):
                 return self._send(413, b"{}")
+            if path == "/proxy-keys":
+                self.connection.settimeout(4)
             body = self.rfile.read(n) if n else b""
             if not self._auth(body):
                 return self._send(401, b"{}")
+            if path == "/proxy-keys" and "ha-peer" in sup.cfg.proxy_control.values():
+                try:
+                    accepted = proxy_request(sup.cfg, body, time.time())
+                except (OSError, ValueError, RecursionError, sqlite3.Error):
+                    accepted = False
+                return self._send(200 if accepted else 409, json.dumps({"ok": accepted}).encode())
             if path == "/netwatch" and sup.cfg.monitor.netwatch_peer_report:
                 try:
                     peer_report = json.loads(body)

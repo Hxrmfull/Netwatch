@@ -1,5 +1,6 @@
 """Administrative rendering for Netwatch reports."""
 from datetime import datetime, timezone
+from html import escape
 
 
 def endpoint(row):
@@ -23,6 +24,18 @@ def report_text(report, now):
     stamp = datetime.fromtimestamp(report["ts"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     stale = " · данные устарели" if now - report["ts"] > 180 else ""
     lines = [f"Netwatch · {report['source']}", f"{stamp}{stale}"]
+    proxy = report.get("telegram_proxy")
+    if isinstance(proxy, dict):
+        sample_time = proxy.get("ts")
+        if not isinstance(sample_time, (int, float)) or not 0 <= now - sample_time <= 300:
+            lines.append("Telegram WEB-прокси · данные устарели")
+        elif proxy.get("ok") is True:
+            latency = escape(str(proxy.get("latency_ms", "?"))[:12])
+            lines.append(f"Telegram WEB-прокси · Telegram ответил за {latency} мс")
+        else:
+            stage, error, count = (escape(str(proxy.get(key, "?"))[:32])
+                                   for key in ("stage", "error", "consecutive_failures"))
+            lines.append(f"Telegram WEB-прокси · {stage} · {error} · сбоев подряд {count}")
     for row in sorted(report.get("checks", []), key=lambda row: row["outcome"] == "OK")[:20]:
         counts = row.get("counts_24h", {})
         availability = f" · {counts.get('OK', 0)}/{sum(counts.values())} за 24 ч" if counts else ""

@@ -20,7 +20,7 @@
 | [Контрольная сумма SHA-256](https://github.com/Hxrmfull/Netwatch/releases/latest/download/install-vpn-stack.sh.sha256) | Последняя |
 
 ```bash
-release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.2.0
+release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.3.0
 curl -fLO "$release/install-vpn-stack.sh" &&
 curl -fLO "$release/install-vpn-stack.sh.sha256" &&
 sha256sum -c install-vpn-stack.sh.sha256 &&
@@ -33,6 +33,7 @@ bash install-vpn-stack.sh --help
 - Установка нового VPNBot или обновление действующего VPNBot в `/opt/vpnbot`.
 - До 32 панелей в одном VPNBot. Администратор может управлять клиентами и просматривать или выгружать отчёт каждого узла.
 - Отправка отчётов на один или два адреса VPNBot. При сбое доставки история сохраняется на узле.
+- Установка Telegram WEB-прокси и проверка ответа Telegram через них. VPNBot может выдавать, заменять и отзывать ключи.
 
 ## Установка
 
@@ -134,6 +135,10 @@ sudo bash install-vpn-stack.sh node --node edge-1 \
 Установщик запросит локальный URL панели, токен диагностики и ключ отчётов. Откройте меню **Клиенты** новой панели и примерно через минуту проверьте **Статус → Отчёты подключённых серверов**. Для каждой следующей панели повторите регистрацию и установку с уникальным ID.
 
 Для HA зарегистрируйте панель на обоих хостах VPNBot с одинаковым ID и ключом отчётов. На узле Netwatch передайте второй `--report-url`. Чтобы отключить узел, выполните `revoke --node edge-1` на каждом хосте VPNBot.
+
+## Telegram WEB-прокси
+
+[Руководство по прокси](PROXY.ru.md) описывает установку с нуля, мониторинг и управление ключами.
 
 ## Сборка из исходников
 

@@ -20,7 +20,7 @@
 | [SHA-256 checksum](https://github.com/Hxrmfull/Netwatch/releases/latest/download/install-vpn-stack.sh.sha256) | Latest |
 
 ```bash
-release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.3.0
+release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.4.0
 curl -fLO "$release/install-vpn-stack.sh" &&
 curl -fLO "$release/install-vpn-stack.sh.sha256" &&
 sha256sum -c install-vpn-stack.sh.sha256 &&

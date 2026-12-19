@@ -18,7 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from vpnbot.netwatch_history import read_report
 from vpnbot.netwatch_proxy import probe, validate
-from netwatch_proxy_setup import install as install_proxy
+from vpnbot.config import webproxy_link
+from deploy.netwatch_proxy_setup import install as install_proxy
+from deploy.netwatch_proxy_bootstrap import bootstrap, preflight
+from deploy.netwatch_proxy_lifecycle import receipt_for, remove, upgrade
 
 CONTROL = Path("/usr/local/lib/netwatch-proxy")
 CONTROL_SOCKET = "netwatch-proxy-keys.socket"
@@ -185,12 +188,19 @@ def register(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    for action in ("adopt", "probe"):
+    for action in ("adopt", "probe", "link"):
         command = actions.add_parser(action)
         command.add_argument("--relay-config", default="/etc/tproxy-server/config.json", type=Path)
         command.add_argument("--profiles", default="/etc/tproxy-server/profiles.json", type=Path)
         command.add_argument("--profile", default="default")
     actions.add_parser("status")
+    quick = actions.add_parser("bootstrap", help="install a standalone proxy, nginx and HTTPS")
+    quick.add_argument("--domain", required=True, help="public DNS name pointing at this server")
+    quick.add_argument("--check", action="store_true", help="run read-only local preflight checks")
+    update = actions.add_parser("upgrade", help="update a Netwatch-managed proxy")
+    update.add_argument("--rebuild", action="store_true", help="reinstall even if the pinned revisions match")
+    removal = actions.add_parser("remove", help="remove a Netwatch-managed proxy and keep a private backup")
+    removal.add_argument("--domain", required=True, help="confirm the domain of the installed proxy")
     control = actions.add_parser("enable-key-control")
     control.add_argument("--group", default="vpnbot")
     registration = actions.add_parser("register")
@@ -219,7 +229,9 @@ def main():
     fresh.add_argument("--import-keys", action="store_true")
     args = parser.parse_args()
     try:
-        if args.action == "status":
+        if args.action == "bootstrap" and args.check:
+            preflight(args.domain, helpers(), report=True)
+        elif args.action == "status":
             report = read_report("/run/netwatch/report.json") or {}
             sample = report.get("telegram_proxy")
             if sample is None:
@@ -240,6 +252,24 @@ def main():
                     install_control(args)
                 elif args.action == "register":
                     register(args)
+                elif args.action == "link":
+                    profile = credentials(args.relay_config, args.profiles, args.profile)
+                    print(webproxy_link(profile["host"], profile["path"], profile["secret"]))
+                elif args.action == "bootstrap":
+                    manager = SimpleNamespace(**runpy.run_path(str(ROOT / "deploy/tproxy-slots.py")))
+                    setup = helpers()
+                    bootstrap(args.domain, setup, manager, adopt,
+                              lambda domain, cert_name, renewal: receipt_for(domain, setup, cert_name, renewal))
+                    if sys.stdout.isatty():
+                        profile = credentials(Path("/etc/tproxy-server/config.json"),
+                                              Path("/etc/tproxy-server/profiles.json"), "default")
+                        print(webproxy_link(profile["host"], profile["path"], profile["secret"]))
+                    else:
+                        print("Retrieve the Telegram URL with: sudo bash install-vpn-stack.sh proxy link")
+                elif args.action == "upgrade":
+                    upgrade(helpers(), rebuild=args.rebuild)
+                elif args.action == "remove":
+                    remove(helpers(), domain=args.domain)
                 elif args.action == "setup":
                     manager = SimpleNamespace(**runpy.run_path(str(ROOT / "deploy/tproxy-slots.py")))
                     install_proxy(args, helpers(), manager, adopt)

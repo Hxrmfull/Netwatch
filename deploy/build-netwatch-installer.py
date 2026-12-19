@@ -20,6 +20,8 @@ FILES = (
     "deploy/netwatch.py",
     "deploy/netwatch-proxy.py",
     "deploy/netwatch-proxy-control.py",
+    "deploy/netwatch_proxy_bootstrap.py",
+    "deploy/netwatch_proxy_lifecycle.py",
     "deploy/netwatch_proxy_setup.py",
     "deploy/tproxy-slots.py",
     "deploy/netwatch.service",

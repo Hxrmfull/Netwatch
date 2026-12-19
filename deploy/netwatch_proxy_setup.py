@@ -91,7 +91,7 @@ ExecStop=/usr/sbin/nft delete table inet netwatch_mtproxy
     }
 
 
-def install(args, setup, manager, adopt):
+def install(args, setup, manager, adopt, *, receipt=None):
     data = binary(args.relay_binary, args.relay_sha256)
     host, slug = args.server, args.base_path
     if not slug:
@@ -148,9 +148,10 @@ Wants=network-online.target
 After=network-online.target
 [Service]
 DynamicUser=yes
+LoadCredential=config.json:/etc/tproxy-server/config.json
 LoadCredential=profiles.json:/etc/tproxy-server/profiles.json
 LoadCredential=token.key:/etc/tproxy-server/token.key
-ExecStart=/usr/local/bin/tproxy-server -config /etc/tproxy-server/config.json
+ExecStart=/usr/local/bin/tproxy-server -config /run/credentials/tproxy-server.service/config.json
 Restart=on-failure
 NoNewPrivileges=yes
 ProtectSystem=strict
@@ -189,12 +190,14 @@ WantedBy=multi-user.target
     if args.forward_port is None:
         files.update(mtproxy_files(manager, key, legacy, state, binary(args.mtproxy_binary, args.mtproxy_sha256)))
         units.insert(0, MTPROXY)
-    if any(path.exists() for path in files if path != include):
+    if (receipt and (receipt[0].exists() or receipt[0].is_symlink())) or any(
+        path.exists() or path.is_symlink() for path in files if path != include
+    ):
         raise ValueError("an installation target already exists; refusing to overwrite it")
 
     started = False
     try:
-        with setup.restore_on_error(files):
+        with setup.restore_on_error((*files, *((receipt[0],) if receipt else ()))):
             if args.forward_port is None:
                 configured_user = subprocess.run(("getent", "passwd", "mtproxy"), stdout=subprocess.DEVNULL,
                                                  timeout=5).returncode == 0
@@ -213,6 +216,9 @@ WantedBy=multi-user.target
                 if not result["ok"]:
                     raise ValueError(f"new proxy failed verification at {result['stage']} ({result['error']})")
             setup.command("systemctl", "enable", *units)
+            if receipt:
+                path, write_receipt = receipt
+                write_receipt(path)
             adopt(SimpleNamespace(relay_config=CONF / "config.json", profiles=CONF / "profiles.json", profile="default"))
     except BaseException:
         if started:

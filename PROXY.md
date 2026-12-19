@@ -17,7 +17,31 @@ Netwatch runs a full check every two minutes. It opens the HTTPS bridge and rela
 
 `proxy probe` runs the same check once. For a check from another network, give it `--relay-config FILE --profiles FILE` with copies of the public hostname and the dedicated monitoring profile. Keep the profile file private.
 
-## Install a new proxy
+## Install with a domain only
+
+Use a Debian or Ubuntu x86-64 server running systemd. Point the domain's DNS at the server and allow inbound TCP ports 80 and 443. Use a hostname that nginx is not already serving.
+
+```bash
+sudo bash install-vpn-stack.sh proxy bootstrap --domain proxy.example.org
+```
+
+The installer verifies SHA-256 digests of pinned upstream source archives and the Go toolchain, then builds tproxy-server and MTProxy without root privileges. It installs dependencies, creates a separate nginx site, obtains and renews a Let's Encrypt certificate via Certbot, and enables Netwatch after checking that Telegram replies. The shared link is printed in an interactive terminal. Use `sudo bash install-vpn-stack.sh proxy link` to show it again.
+
+## Check, upgrade or remove
+
+```bash
+sudo bash install-vpn-stack.sh proxy bootstrap --domain proxy.example.org --check
+sudo bash install-vpn-stack.sh proxy upgrade
+sudo bash install-vpn-stack.sh proxy remove --domain proxy.example.org
+```
+
+`--check` reads DNS, nginx configuration and local listeners without installing or writing files. Public reachability is checked during certificate issuance and the end-to-end probe.
+
+Upgrade and removal require the ownership receipt created by the new `proxy bootstrap` command. Upgrade preserves settings and keys, checks for a Telegram response, and rolls back the binaries on failure. Use `--rebuild` to reinstall the same pinned revisions.
+
+Removal stops the proxy and its Netwatch check, removes its installation files, and saves a private backup under `/var/backups`. Certificate files, Netwatch history and VPNBot are retained.
+
+## Install a proxy with your own binaries
 
 On a Linux host with systemd, install Netwatch first. Prepare the DNS record, an active HTTPS nginx virtual host with a valid certificate, and a loopback web application at `127.0.0.1:3000`. Add this line inside the selected HTTPS `server` block.
 

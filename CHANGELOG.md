@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-19
+
+### Added
+
+- Synchronized TCP diagnostics between two nodes with local header history and JSONL export.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
@@ -34,9 +40,10 @@
 - Registration, client management and individual Netwatch reports for up to 32 panels.
 - Independent report upload credentials per node, with optional delivery to two receivers.
 
-[Unreleased]: https://github.com/Hxrmfull/Netwatch/compare/v0.4.0...main
+[Unreleased]: https://github.com/Hxrmfull/Netwatch/compare/v0.4.1...main
 [0.1.0]: https://github.com/Hxrmfull/Netwatch/releases/tag/v0.1.0
 
 [0.2.0]: https://github.com/Hxrmfull/Netwatch/compare/v0.1.0...v0.2.0
 [0.3.0]: https://github.com/Hxrmfull/Netwatch/compare/v0.2.0...v0.3.0
 [0.4.0]: https://github.com/Hxrmfull/Netwatch/compare/v0.3.0...v0.4.0
+[0.4.1]: https://github.com/Hxrmfull/Netwatch/compare/v0.4.0...v0.4.1

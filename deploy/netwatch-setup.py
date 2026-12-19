@@ -334,7 +334,7 @@ def main():
             return 1
         from netwatch_pair import worker
         return worker(sys.modules[__name__])
-    parser = argparse.ArgumentParser(description=__doc__, epilog="Telegram WEB proxy commands: proxy --help")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="See proxy --help for Telegram WEB proxy commands and capture --help for TCP diagnostics.")
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("bot").add_argument("--admin-id", type=int, required=True)
     commands.add_parser("upgrade-bot")

@@ -20,7 +20,7 @@
 | [SHA-256 checksum](https://github.com/Hxrmfull/Netwatch/releases/latest/download/install-vpn-stack.sh.sha256) | Latest |
 
 ```bash
-release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.4.0
+release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.4.1
 curl -fLO "$release/install-vpn-stack.sh" &&
 curl -fLO "$release/install-vpn-stack.sh.sha256" &&
 sha256sum -c install-vpn-stack.sh.sha256 &&
@@ -116,6 +116,18 @@ For HA, register the panel on both bot hosts with the same ID and report token. 
 ## Telegram WEB proxy
 
 See the [proxy guide](PROXY.md) for a fresh installation, monitoring and key management.
+
+## TCP header capture between servers
+
+For connection diagnostics, install `tcpdump` and run the command on both nodes. On each node use the other node’s IPv4 address and the same TCP port. The example uses a documentation address.
+
+```bash
+sudo bash install-vpn-stack.sh capture --peer 192.0.2.10 --port 443
+umask 077
+sudo python3 /usr/local/lib/netwatch-packet-capture.py --export-seconds 300 > capture.jsonl
+```
+
+A separate service keeps SYN, SYN-ACK and RST metadata locally for up to seven days, capped at 150,000 rows. It does not store traffic payloads. Synchronize the clocks and compare exports from the same observation window.
 
 ## Build from source
 

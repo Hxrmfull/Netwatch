@@ -4,6 +4,12 @@
 
 ## [Ещё не выпущено]
 
+## [0.4.1] - 2026-12-19
+
+### Добавлено
+
+- Синхронная диагностика TCP между двумя узлами с локальным журналом заголовков и экспортом JSONL.
+
 ## [0.4.0] - 2026-12-19
 
 ### Добавлено
@@ -34,9 +40,10 @@
 - Регистрация, управление клиентами и отдельные отчёты Netwatch для 32 панелей.
 - Отдельный ключ отправки отчётов для каждого узла и возможность доставки на два адреса.
 
-[Ещё не выпущено]: https://github.com/Hxrmfull/Netwatch/compare/v0.4.0...main
+[Ещё не выпущено]: https://github.com/Hxrmfull/Netwatch/compare/v0.4.1...main
 [0.1.0]: https://github.com/Hxrmfull/Netwatch/releases/tag/v0.1.0
 
 [0.2.0]: https://github.com/Hxrmfull/Netwatch/compare/v0.1.0...v0.2.0
 [0.3.0]: https://github.com/Hxrmfull/Netwatch/compare/v0.2.0...v0.3.0
 [0.4.0]: https://github.com/Hxrmfull/Netwatch/compare/v0.3.0...v0.4.0
+[0.4.1]: https://github.com/Hxrmfull/Netwatch/compare/v0.4.0...v0.4.1

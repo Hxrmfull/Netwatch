@@ -25,6 +25,9 @@ FILES = (
     "deploy/netwatch_proxy_setup.py",
     "deploy/tproxy-slots.py",
     "deploy/netwatch.service",
+    "deploy/netwatch_packet_capture.py",
+    "deploy/netwatch-packet-capture.service",
+    "deploy/netwatch-capture-install.sh",
     "deploy/vpnbot-generic.service",
     "vpnbot/__init__.py",
     "vpnbot/__main__.py",
@@ -84,6 +87,7 @@ tar -xzf "$work/netwatch.tar.gz" -C "$work"
 case "${{1:-}}" in
     install) shift; bash "$work/deploy/netwatch-install.sh" "$@" ;;
     proxy) shift; /usr/bin/python3 "$work/deploy/netwatch-proxy.py" "$@" ;;
+    capture) shift; bash "$work/deploy/netwatch-capture-install.sh" "$@" ;;
     pair)
         NETWATCH_INSTALLER_PATH="$(realpath -- "$0")" /usr/bin/python3 "$work/deploy/netwatch-setup.py" "$@" ;;
     bot|upgrade-bot|register|revoke|node|_pair-worker|--help|-h|"")

@@ -20,7 +20,7 @@
 | [Контрольная сумма SHA-256](https://github.com/Hxrmfull/Netwatch/releases/latest/download/install-vpn-stack.sh.sha256) | Последняя |
 
 ```bash
-release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.4.0
+release=https://github.com/Hxrmfull/Netwatch/releases/download/v0.4.1
 curl -fLO "$release/install-vpn-stack.sh" &&
 curl -fLO "$release/install-vpn-stack.sh.sha256" &&
 sha256sum -c install-vpn-stack.sh.sha256 &&
@@ -139,6 +139,18 @@ sudo bash install-vpn-stack.sh node --node edge-1 \
 ## Telegram WEB-прокси
 
 [Руководство по прокси](PROXY.ru.md) описывает установку с нуля, мониторинг и управление ключами.
+
+## Захват заголовков TCP между серверами
+
+Для диагностики обрывов установите `tcpdump` и запустите команду на обоих узлах. На каждом укажите IPv4 второго узла и тот же TCP-порт. Пример использует адрес из документационного диапазона.
+
+```bash
+sudo bash install-vpn-stack.sh capture --peer 192.0.2.10 --port 443
+umask 077
+sudo python3 /usr/local/lib/netwatch-packet-capture.py --export-seconds 300 > capture.jsonl
+```
+
+Отдельная служба хранит метаданные SYN, SYN-ACK и RST локально до семи дней с лимитом 150 000 записей. Содержимое трафика не сохраняется. Синхронизируйте часы и сравнивайте выборки за общий период.
 
 ## Сборка из исходников
 
